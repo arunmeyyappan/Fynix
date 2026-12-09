@@ -1,35 +1,25 @@
 # Fynix: your money, in orbit
 
-Full-stack expense and income tracker. React + Vite + Tailwind frontend, Express + Node + MongoDB backend.
+Full-stack expense and income tracker built with a **React + Vite + Tailwind CSS** frontend and an **Express + Node.js + MongoDB** backend.
 
-## Run it
-You need Node 18+ and MongoDB 5+ (local, or a free Atlas cluster).
+## Features
 
-```bash
-# 1. API
-cd backend && cp .env.example .env     # fill in MONGODB_URI, JWT_SECRET, GOOGLE_CLIENT_ID
-npm install && npm run dev             # http://localhost:5000
+- **Authentication**: Sign in with Google OAuth or email/password (hashed with `bcrypt` and authenticated via JWT). Resilient Google button handling with clear error feedback if a client ID is missing or an origin isn't authorized in Google Cloud—email/password sign-in always works regardless.
+- **Transactions**: Full CRUD (add, edit, delete), search, multi-criteria filtering, pagination, and CSV export.
+- **Analytics**: Daily, weekly, monthly, and yearly spending/income trends, category breakdowns, and savings rate tracking.
+- **Budgets**: Monthly category spending limits with live progress indicators, alerts, and signed remaining balances (for example, a `2,000` limit with `1,000` spent shows `1,000` left; `2,300` spent shows `−300`).
+- **Multi-Currency & Responsive UI**: Support for **15 currencies**, a landing page, light mode by default with a persistent per-browser dark theme toggle, desktop sidebar navigation, and a mobile bottom dock.
 
-# 2. Web (new terminal)
-cd frontend && cp .env.example .env    # fill in VITE_GOOGLE_CLIENT_ID
-npm install && npm run dev             # http://localhost:5173
-```
+## Tech Stack
 
-## Google sign-in
-1. Google Cloud Console > APIs & Services > Credentials > Create OAuth client ID (Web application).
-2. Add `http://localhost:5173` under Authorized JavaScript origins (and your live domain later).
-3. Put the same client ID in `backend/.env` and `frontend/.env`.
-The Google button always shows on the Sign in and Sign up pages. If it cannot load, a message explains why (usually a missing client ID or an origin that is not authorised in Google Cloud). Email/password works regardless.
+- **Frontend**: React, Vite, Tailwind CSS
+- **Backend**: Node.js, Express, MongoDB (with Mongoose)
+- **Auth & Security**: JWT, `bcrypt`, Google OAuth 2.0
 
-## What is inside
-- Auth: Google + email/password (bcrypt, JWT)
-- Transactions: add / edit / delete, search, filters, pagination, CSV export
-- Analytics: daily / weekly / monthly / yearly trends, category split, savings rate
-- Budgets: monthly category limits with live progress and alerts
-- Landing page, light theme by default with a dark theme toggle (remembered per browser)
-- Budgets show remaining per category as a signed amount: limit 2000, spent 1000 shows 1,000 left; spent 2300 shows −300
-- 15 currencies, responsive layout (sidebar on desktop, bottom dock on phones)
+## Project Structure
 
-## Deploying globally
-Frontend on Vercel or Netlify (set `VITE_API_URL` to your API URL), API on Render / Railway / Fly, database on MongoDB Atlas.
-Set `CLIENT_URL` in the backend to your frontend origin.
+```text
+Fynix/
+├── backend/      # Express API, models, routes, auth & budget logic
+├── frontend/     # React + Vite + Tailwind UI, charts, theme & currency state
+└── .kilo/        # Agent / workflow configurations
