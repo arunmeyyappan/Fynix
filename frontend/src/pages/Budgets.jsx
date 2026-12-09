@@ -1,61 +1,94 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth';
-import { Empty, ErrorNote, useLoad } from '../components/ui';
-import { CATEGORIES, catMeta, money } from '../lib';
+import BudgetBar, { budgetState } from '../components/BudgetBar';
+import { Empty, ErrorNote, PageHead, useLoad } from '../components/ui';
+import { CATEGORIES, catMeta, daysLeftInMonth, iso, money, signedMoney } from '../lib';
+import { Stat } from '../components/charts';
 
 export default function Budgets() {
   const { user } = useAuth();
+  const cur = user.currency;
   const [category, setCategory] = useState(CATEGORIES.expense[0][0]);
   const [limit, setLimit] = useState('');
   const [err, setErr] = useState('');
-  const { data, error, reload } = useLoad(() => api('/budgets'), []);
+  const formRef = useRef(null);
 
+  const { data, error, reload } = useLoad(async () => {
+    const n = new Date();
+    const [budgets, cats] = await Promise.all([
+      api('/budgets'),
+      api('/analytics/categories', { params: { from: iso(new Date(n.getFullYear(), n.getMonth(), 1)), to: iso(n) } }),
+    ]);
+    return { budgets, cats };
+  }, []);
+
+  const budgets = data?.budgets || [];
+  const budgeted = new Set(budgets.map((b) => b.category));
+  const unbudgeted = (data?.cats || []).filter((c) => !budgeted.has(c.category));
+  const totals = budgets.reduce((a, b) => ({ limit: a.limit + b.limit, spent: a.spent + b.spent }), { limit: 0, spent: 0 });
+  const left = totals.limit - totals.spent;
+  const month = new Date().toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+
+  const edit = (cat, lim = '') => { setCategory(cat); setLimit(lim); formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); formRef.current?.querySelector('input')?.focus(); };
   const save = async (e) => {
     e.preventDefault(); setErr('');
     try { await api('/budgets', { method: 'PUT', body: { category, limit } }); setLimit(''); reload(); } catch (x) { setErr(x.message); }
   };
 
   return (
-    <div className="space-y-5">
-      <header>
-        <h1 className="text-2xl font-bold text-white sm:text-3xl">Budgets</h1>
-        <p className="text-sm text-slate-400">Monthly limits per category. Setting a limit again updates it.</p>
-      </header>
+    <div className="space-y-6">
+      <PageHead title="Budgets" sub={`${month} · resets in ${daysLeftInMonth()} days`} />
 
-      <form onSubmit={save} className="glass grid gap-2 p-3 sm:grid-cols-[1fr_1fr_auto]">
-        <select className="input" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Category">
-          {CATEGORIES.expense.map(([n, i]) => <option key={n} value={n}>{i} {n}</option>)}
-        </select>
-        <input className="input" type="number" min="0" step="0.01" required placeholder={`Monthly limit (${user.currency})`} value={limit} onChange={(e) => setLimit(e.target.value)} />
-        <button className="btn-primary">Set budget</button>
+      {budgets.length > 0 && (
+        <section className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <Stat label="Total budgeted" value={money(totals.limit, cur)} />
+          <Stat label="Spent so far" value={money(totals.spent, cur)} />
+          <Stat label={left < 0 ? 'Over by' : 'Remaining'} value={signedMoney(left, cur)} tone={left < 0 ? 'text-neg' : 'text-pos'} />
+        </section>
+      )}
+
+      <form ref={formRef} onSubmit={save} className="card grid gap-3 p-4 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <label className="text-sm font-medium text-muted">Category
+          <select className="input mt-1" value={category} onChange={(e) => setCategory(e.target.value)}>
+            {CATEGORIES.expense.map(([n, i]) => <option key={n} value={n}>{i} {n}</option>)}
+          </select>
+        </label>
+        <label className="text-sm font-medium text-muted">Monthly limit ({cur})
+          <input className="input num mt-1" type="number" min="0" step="0.01" required placeholder="e.g. 2000" value={limit} onChange={(e) => setLimit(e.target.value)} />
+        </label>
+        <button className="btn-primary !py-2.5">{budgeted.has(category) ? 'Update limit' : 'Set limit'}</button>
       </form>
       <ErrorNote msg={err || error} />
 
-      {data?.length ? (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {data.map((b) => {
-            const pct = b.limit ? Math.min(100, Math.round((b.spent / b.limit) * 100)) : 0;
-            const over = b.spent > b.limit;
-            const tone = over ? '#FF6B81' : pct >= 80 ? '#FFB547' : '#3EF2A8';
-            return (
-              <div key={b._id} className="glass space-y-3 p-4">
-                <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 font-medium text-white"><span className="text-xl">{catMeta(b.category).icon}</span>{b.category}</span>
-                  <button className="text-xs text-slate-500 hover:text-coral" onClick={async () => { await api(`/budgets/${b._id}`, { method: 'DELETE' }); reload(); }}>Remove</button>
-                </div>
-                <div className="h-2.5 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-                  <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: tone }} />
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-slate-300">{money(b.spent, user.currency)} of {money(b.limit, user.currency)}</span>
-                  <span style={{ color: tone }}>{over ? `${money(b.spent - b.limit, user.currency)} over` : `${money(b.limit - b.spent, user.currency)} left`}</span>
-                </div>
-              </div>
-            );
-          })}
+      {budgets.length ? (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {[...budgets].sort((a, b) => budgetState(b).pct - budgetState(a).pct).map((b) => (
+            <BudgetBar key={b._id} b={b} currency={cur} actions={
+              <>
+                <button className="rounded-lg px-2 py-1 text-xs font-medium text-muted hover:bg-sunken hover:text-fg" onClick={() => edit(b.category, b.limit)}>Edit</button>
+                <button className="rounded-lg px-2 py-1 text-xs font-medium text-muted hover:bg-neg/10 hover:text-neg" onClick={async () => { await api(`/budgets/${b._id}`, { method: 'DELETE' }); reload(); }}>Remove</button>
+              </>
+            } />
+          ))}
         </div>
-      ) : <div className="glass"><Empty title="No budgets yet" hint="Pick a category above and set a monthly limit to start tracking against it." /></div>}
+      ) : <div className="card"><Empty title="No budgets yet" hint="Pick a category above and set a monthly limit. Fynix will show what is left as you spend." /></div>}
+
+      {unbudgeted.length > 0 && (
+        <section className="card p-5">
+          <h2 className="text-base font-bold text-fg">Spending without a limit</h2>
+          <p className="mb-3 text-sm text-muted">These categories have expenses this month but no budget yet.</p>
+          <ul className="divide-y divide-line">
+            {unbudgeted.map((c) => (
+              <li key={c.category} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <span className="flex items-center gap-2 font-medium text-fg"><span aria-hidden="true">{catMeta(c.category).icon}</span>{c.category}</span>
+                <span className="flex items-center gap-3"><span className="num text-muted">{money(c.total, cur)}</span>
+                  <button className="font-medium text-brand hover:underline" onClick={() => edit(c.category)}>Set limit</button></span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

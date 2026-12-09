@@ -16,10 +16,10 @@ export function useLoad(fn, deps) {
 
 export function PeriodTabs({ value, onChange }) {
   return (
-    <div className="inline-flex rounded-xl border border-white/10 bg-ink-900/70 p-1" role="tablist">
+    <div className="inline-flex rounded-xl border border-line bg-sunken p-1" role="tablist">
       {Object.entries(PERIODS).map(([k, p]) => (
         <button key={k} role="tab" aria-selected={value === k} onClick={() => onChange(k)}
-          className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${value === k ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-white'}`}>
+          className={`rounded-lg px-3.5 py-1.5 text-sm font-medium transition ${value === k ? 'bg-surface text-fg shadow-card' : 'text-muted hover:text-fg'}`}>
           {p.label}
         </button>
       ))}
@@ -29,15 +29,17 @@ export function PeriodTabs({ value, onChange }) {
 
 export const Empty = ({ title, hint, children }) => (
   <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
-    <p className="font-display text-base font-semibold text-white">{title}</p>
-    <p className="max-w-xs text-sm text-slate-400">{hint}</p>
+    <p className="font-display text-base font-semibold text-fg">{title}</p>
+    <p className="max-w-xs text-sm text-muted">{hint}</p>
     {children}
   </div>
 );
 
-export const ErrorNote = ({ msg }) => msg ? <p role="alert" className="rounded-xl border border-coral/30 bg-coral/10 px-3 py-2 text-sm text-coral">{msg}</p> : null;
+export const ErrorNote = ({ msg }) => msg ? <p role="alert" className="rounded-xl border border-neg/30 bg-neg/10 px-3 py-2 text-sm text-neg">{msg}</p> : null;
 
-export const tooltipStyle = {
-  contentStyle: { background: '#131738', border: '1px solid rgba(255,255,255,.12)', borderRadius: 12, color: '#e2e8f0', fontSize: 13 },
-  labelStyle: { color: '#94a3b8' },
-};
+export const PageHead = ({ title, sub, children }) => (
+  <header className="flex flex-wrap items-end justify-between gap-3">
+    <div><h1 className="text-2xl font-bold text-fg sm:text-3xl">{title}</h1>{sub && <p className="mt-0.5 text-sm text-muted">{sub}</p>}</div>
+    {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+  </header>
+);

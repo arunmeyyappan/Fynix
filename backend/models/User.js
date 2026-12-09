@@ -5,6 +5,6 @@ const userSchema = new Schema({
   password: { type: String, select: false },
   googleId: { type: String, index: true, sparse: true },
   avatar: String,
-  currency: { type: String, default: 'USD' },
+  currency: { type: String, default: 'INR' },
 }, { timestamps: true });
 module.exports = model('User', userSchema);

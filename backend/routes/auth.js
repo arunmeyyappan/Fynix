@@ -15,7 +15,7 @@ router.post('/register', async (req, res) => {
     return res.status(400).json({ message: 'Enter a name, email and a password of 8+ characters.' });
   if (await User.findOne({ email: email.toLowerCase() }))
     return res.status(409).json({ message: 'That email already has an account. Try signing in.' });
-  const user = await User.create({ name, email, currency: currency || 'USD', password: await bcrypt.hash(password, 12) });
+  const user = await User.create({ name, email, currency: currency || 'INR', password: await bcrypt.hash(password, 12) });
   res.status(201).json({ token: sign(user), user: pub(user) });
 });
 
@@ -31,7 +31,7 @@ router.post('/google', async (req, res) => {
     const ticket = await google.verifyIdToken({ idToken: req.body.credential, audience: process.env.GOOGLE_CLIENT_ID });
     const p = ticket.getPayload();
     let user = await User.findOne({ $or: [{ googleId: p.sub }, { email: p.email }] });
-    if (!user) user = await User.create({ name: p.name, email: p.email, googleId: p.sub, avatar: p.picture });
+    if (!user) user = await User.create({ name: p.name, email: p.email, googleId: p.sub, avatar: p.picture, currency: /^[A-Z]{3}$/.test(req.body.currency || '') ? req.body.currency : 'USD' });
     else if (!user.googleId) { user.googleId = p.sub; user.avatar = user.avatar || p.picture; await user.save(); }
     res.json({ token: sign(user), user: pub(user) });
   } catch {
